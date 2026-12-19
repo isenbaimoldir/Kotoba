@@ -18,16 +18,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -42,8 +46,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.kotoba.R
 import com.example.kotoba.ui.components.CategoryChip
 import com.example.kotoba.ui.components.EmptyState
@@ -85,11 +89,13 @@ fun VocabularyListScreen(
         "N1",
     )
     var selectedCategory by remember { mutableStateOf(categories.first()) }
+    var searchQuery by remember { mutableStateOf("") }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
+                windowInsets = WindowInsets(0, 0, 0, 0),
                 title = {
                     Text(
                         text = stringResource(R.string.title_vocabulary_list),
@@ -145,6 +151,24 @@ fun VocabularyListScreen(
                 .fillMaxSize()
                 .padding(innerPadding),
         ) {
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = { Text("Search English, kanji, or kana...") },
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                trailingIcon = {
+                    if (searchQuery.isNotEmpty()) {
+                        TextButton(onClick = { searchQuery = "" }) {
+                            Text("Clear")
+                        }
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = Spacing.medium, vertical = Spacing.small),
+            )
+
             LazyRow(
                 modifier = Modifier.fillMaxWidth(),
                 contentPadding = PaddingValues(horizontal = Spacing.medium, vertical = Spacing.small),
@@ -195,18 +219,30 @@ fun VocabularyListScreen(
                     }
                 }
                 is VocabularyUiState.Success -> {
-                    val filteredWords = remember(selectedCategory, state.words) {
-                        if (selectedCategory == categories.first()) {
+                    val filteredWords = remember(selectedCategory, searchQuery, state.words) {
+                        val categoryFiltered = if (selectedCategory == categories.first()) {
                             state.words
                         } else {
                             state.words.filter { it.category.equals(selectedCategory, ignoreCase = true) }
+                        }
+
+                        val trimmedQuery = searchQuery.trim()
+                        if (trimmedQuery.isEmpty()) {
+                            categoryFiltered
+                        } else {
+                            val normalizedQuery = trimmedQuery.katakanaToHiragana().lowercase()
+                            categoryFiltered.filter { word ->
+                                word.english.contains(trimmedQuery, ignoreCase = true) ||
+                                        word.kanji.contains(trimmedQuery, ignoreCase = true) ||
+                                        word.kana.katakanaToHiragana().lowercase().contains(normalizedQuery)
+                            }
                         }
                     }
 
                     if (filteredWords.isEmpty()) {
                         EmptyState(
-                            title = stringResource(R.string.empty_vocabulary_title),
-                            message = stringResource(R.string.empty_vocabulary_message),
+                            title = if (searchQuery.isNotBlank()) "No matching words" else stringResource(R.string.empty_vocabulary_title),
+                            message = if (searchQuery.isNotBlank()) "Try searching with a different English meaning, kanji, or reading." else stringResource(R.string.empty_vocabulary_message),
                             modifier = Modifier.weight(1f),
                         )
                     } else {
@@ -228,6 +264,19 @@ fun VocabularyListScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * Converts Katakana characters (ァ–ヶ) to Hiragana (ぁ–ゖ) so reading searches match both scripts.
+ */
+private fun String.katakanaToHiragana(): String = buildString(length) {
+    for (ch in this@katakanaToHiragana) {
+        if (ch in '\u30A1'..'\u30F6') {
+            append(ch - 0x60)
+        } else {
+            append(ch)
         }
     }
 }

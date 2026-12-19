@@ -1,10 +1,12 @@
 package com.example.kotoba.ui.screens
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -47,6 +49,7 @@ data class CategoryDeckStats(
 fun ProgressScreen(
     modifier: Modifier = Modifier,
     words: List<Word> = sampleWords,
+    onStudyLevelClick: (String) -> Unit = {},
 ) {
     val totalWords = words.size
     val learnedWords = words.count { it.isLearned }
@@ -65,6 +68,7 @@ fun ProgressScreen(
         modifier = modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
+                windowInsets = WindowInsets(0, 0, 0, 0),
                 title = {
                     Text(
                         text = stringResource(R.string.title_progress),
@@ -129,12 +133,15 @@ fun ProgressScreen(
             item {
                 SectionHeader(
                     title = stringResource(R.string.stats_deck_progress),
-                    subtitle = "Breakdown by JLPT level",
+                    subtitle = "Tap any JLPT deck to start studying",
                 )
             }
 
             items(categoryDeckStats) { stats ->
-                DeckProgressCard(stats = stats)
+                DeckProgressCard(
+                    stats = stats,
+                    onClick = { onStudyLevelClick(stats.category) },
+                )
             }
         }
     }
@@ -166,9 +173,12 @@ private fun StatBox(
 @Composable
 private fun DeckProgressCard(
     stats: CategoryDeckStats,
+    onClick: () -> Unit,
 ) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() },
         shape = RoundedCornerShape(Spacing.small),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface,
@@ -189,7 +199,7 @@ private fun DeckProgressCard(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
-                    text = "${stats.learnedWords} / ${stats.totalWords} words learned",
+                    text = "${stats.learnedWords} / ${stats.totalWords} words learned • Tap to study",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

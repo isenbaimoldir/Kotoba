@@ -26,11 +26,14 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.kotoba.R
 import com.example.kotoba.domain.model.sampleWords
-import com.example.kotoba.ui.screens.NotesScreen
+import com.example.kotoba.ui.screens.DecksScreen
 import com.example.kotoba.ui.screens.ProgressScreen
 import com.example.kotoba.ui.screens.SignUpScreen
+import com.example.kotoba.ui.screens.StudyScreen
 import com.example.kotoba.ui.screens.VocabularyListScreen
 import com.example.kotoba.ui.screens.WordDetailScreen
+import com.example.kotoba.ui.viewmodel.DecksUiState
+import com.example.kotoba.ui.viewmodel.DecksViewModel
 import com.example.kotoba.ui.viewmodel.VocabularyUiState
 import com.example.kotoba.ui.viewmodel.VocabularyViewModel
 import com.google.firebase.auth.FirebaseAuth
@@ -41,12 +44,15 @@ sealed class Screen(
     val titleResId: Int,
     val iconResId: Int,
 ) {
-    object Vocabulary : Screen("vocabulary", R.string.nav_vocabulary, R.drawable.ic_image)
-    object Progress : Screen("progress", R.string.nav_progress, R.drawable.ic_star)
+    object Vocabulary : Screen("vocabulary", R.string.nav_vocabulary, R.drawable.ic_vocabulary)
+    object Progress : Screen("progress", R.string.nav_progress, R.drawable.ic_progress)
     object Auth : Screen("auth", R.string.nav_auth, R.drawable.ic_cat)
-    object Notes : Screen("notes", R.string.nav_notes, R.drawable.ic_star)
-    object Detail : Screen("detail/{wordId}", R.string.title_word_detail, R.drawable.ic_image) {
+    object Notes : Screen("notes", R.string.nav_notes, R.drawable.ic_decks)
+    object Detail : Screen("detail/{wordId}", R.string.title_word_detail, R.drawable.ic_vocabulary) {
         fun createRoute(wordId: String): String = "detail/$wordId"
+    }
+    object Study : Screen("study/{sourceKey}", R.string.title_progress, R.drawable.ic_decks) {
+        fun createRoute(sourceKey: String): String = "study/$sourceKey"
     }
 }
 
@@ -55,15 +61,22 @@ fun KotobaNavGraph(
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController(),
     viewModel: VocabularyViewModel = koinViewModel(),
+    decksViewModel: DecksViewModel = koinViewModel(),
 ) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
 
     val uiState by viewModel.uiState.collectAsState()
+    val decksState by decksViewModel.uiState.collectAsState()
 
     val currentWords = when (val state = uiState) {
         is VocabularyUiState.Success -> state.words
         else -> sampleWords
+    }
+
+    val currentDecks = when (val state = decksState) {
+        is DecksUiState.Success -> state.decks
+        else -> emptyList()
     }
 
     val firebaseAuth = remember { FirebaseAuth.getInstance() }
@@ -72,8 +85,8 @@ fun KotobaNavGraph(
     val bottomNavItems = listOf(
         Screen.Vocabulary,
         Screen.Progress,
-        Screen.Auth,
         Screen.Notes,
+        Screen.Auth,
     )
 
     val showBottomBar = bottomNavItems.any { it.route == currentRoute }
@@ -154,22 +167,65 @@ fun KotobaNavGraph(
             composable(route = Screen.Progress.route) {
                 ProgressScreen(
                     words = currentWords,
+                    onStudyLevelClick = { level ->
+                        navController.navigate(Screen.Study.createRoute("jlpt:$level"))
+                    },
+                )
+            }
+
+            composable(
+                route = Screen.Study.route,
+                arguments = listOf(
+                    navArgument("sourceKey") { type = NavType.StringType },
+                ),
+            ) { backStackEntry ->
+                val sourceKey = backStackEntry.arguments?.getString("sourceKey") ?: "jlpt:N5"
+
+                val (deckTitle, wordsToStudy) = if (sourceKey.startsWith("deck:")) {
+                    val deckId = sourceKey.removePrefix("deck:")
+                    val deck = currentDecks.find { it.id == deckId }
+                    val title = deck?.name ?: "Deck Study"
+                    val words = if (deck != null) {
+                        currentWords.filter { deck.wordIds.contains(it.id) }
+                    } else {
+                        emptyList()
+                    }
+                    title to words
+                } else {
+                    val level = sourceKey.removePrefix("jlpt:")
+                    "JLPT $level Study" to currentWords.filter { it.category.equals(level, ignoreCase = true) }
+                }
+
+                StudyScreen(
+                    deckTitle = deckTitle,
+                    wordsToStudy = wordsToStudy,
+                    onSetLearned = { id, learned ->
+                        viewModel.setLearned(id, learned)
+                    },
+                    onBackClick = {
+                        navController.navigateUp()
+                    },
                 )
             }
 
             composable(route = Screen.Notes.route) {
-                NotesScreen(
-                    onSignOut = {
-                        navController.navigate(Screen.Auth.route) {
-                            popUpTo(0) { inclusive = true }
-                        }
+                DecksScreen(
+                    words = currentWords,
+                    onWordClick = { wordId ->
+                        navController.navigate(Screen.Detail.createRoute(wordId))
                     },
+                    onStudyDeckClick = { deckId ->
+                        navController.navigate(Screen.Study.createRoute("deck:$deckId"))
+                    },
+                    decksViewModel = decksViewModel,
                 )
             }
 
             composable(route = Screen.Auth.route) {
                 SignUpScreen(
                     onSignUpSuccess = {
+                        viewModel.getItems()
+                        decksViewModel.observeDecks()
                         navController.navigate(Screen.Vocabulary.route) {
                             popUpTo(Screen.Auth.route) { inclusive = true }
                         }

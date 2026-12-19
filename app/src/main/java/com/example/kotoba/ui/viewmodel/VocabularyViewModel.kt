@@ -1,9 +1,9 @@
-//P
 package com.example.kotoba.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.kotoba.domain.model.Word
+import com.example.kotoba.domain.repository.WordRepository
 import com.example.kotoba.domain.usecase.GetVocabularyUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -22,6 +22,7 @@ sealed interface VocabularyUiState {
 
 class VocabularyViewModel(
     private val getVocabularyUseCase: GetVocabularyUseCase,
+    private val wordRepository: WordRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<VocabularyUiState>(VocabularyUiState.Loading)
@@ -52,14 +53,34 @@ class VocabularyViewModel(
     fun toggleLearned(wordId: String) {
         val currentState = _uiState.value
         if (currentState is VocabularyUiState.Success) {
+            var newLearnedValue = false
             val updatedWords = currentState.words.map { word ->
                 if (word.id == wordId) {
-                    word.copy(isLearned = !word.isLearned)
+                    newLearnedValue = !word.isLearned
+                    word.copy(isLearned = newLearnedValue)
                 } else {
                     word
                 }
             }
             _uiState.value = VocabularyUiState.Success(updatedWords)
+
+            viewModelScope.launch {
+                wordRepository.toggleLearned(wordId, newLearnedValue)
+            }
+        }
+    }
+
+    fun setLearned(wordId: String, isLearned: Boolean) {
+        val currentState = _uiState.value
+        if (currentState is VocabularyUiState.Success) {
+            val updatedWords = currentState.words.map { word ->
+                if (word.id == wordId) word.copy(isLearned = isLearned) else word
+            }
+            _uiState.value = VocabularyUiState.Success(updatedWords)
+
+            viewModelScope.launch {
+                wordRepository.toggleLearned(wordId, isLearned)
+            }
         }
     }
 }

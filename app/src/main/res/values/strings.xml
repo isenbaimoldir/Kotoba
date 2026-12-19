@@ -30,6 +30,6 @@
     <string name="stats_deck_progress">Deck Progress</string>
     <string name="nav_vocabulary">Vocabulary</string>
     <string name="nav_progress">Progress</string>
-    <string name="nav_auth">Sign Up</string>
-    <string name="nav_notes">Notes</string>
+    <string name="nav_auth">Profile</string>
+    <string name="nav_notes">Decks</string>
 </resources>

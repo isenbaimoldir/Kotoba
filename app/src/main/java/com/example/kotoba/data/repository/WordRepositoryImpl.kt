@@ -30,7 +30,38 @@ class WordRepositoryImpl(
     override suspend fun getItems(): List<Word> = withContext(Dispatchers.IO) {
         seedDatabaseIfNeeded()
         val entities = wordDao.getWords()
-        entities.map { it.toDomain() }
+
+        val uid = auth.currentUser?.uid
+        val remoteProgress = mutableMapOf<String, Boolean>()
+
+        if (uid != null) {
+            try {
+                val snapshot = db.collection("users")
+                    .document(uid)
+                    .collection("progress")
+                    .get()
+                    .await()
+                for (doc in snapshot.documents) {
+                    val isLearned = doc.getBoolean("isLearned") ?: false
+                    remoteProgress[doc.id] = isLearned
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+
+        // Sync remote progress into Room when signed in
+        entities.map { entity ->
+            val syncedLearned = if (uid != null) {
+                remoteProgress[entity.id] ?: false
+            } else {
+                entity.isLearned
+            }
+            if (syncedLearned != entity.isLearned) {
+                wordDao.updateLearned(entity.id, syncedLearned)
+            }
+            entity.copy(isLearned = syncedLearned).toDomain()
+        }
     }
 
     override fun observeItems(): Flow<List<Word>> {
@@ -42,7 +73,6 @@ class WordRepositoryImpl(
     override suspend fun toggleLearned(wordId: String, isLearned: Boolean) = withContext(Dispatchers.IO) {
         wordDao.updateLearned(wordId, isLearned)
 
-        // Sync progress to Firestore if signed in
         val uid = auth.currentUser?.uid
         if (uid != null) {
             try {

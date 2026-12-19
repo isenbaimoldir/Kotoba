@@ -2,6 +2,7 @@ package com.example.kotoba.ui.screens
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,19 +17,24 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,6 +51,8 @@ import com.example.kotoba.domain.model.Word
 import com.example.kotoba.domain.model.sampleWords
 import com.example.kotoba.ui.theme.KotobaTheme
 import com.example.kotoba.ui.theme.Spacing
+import com.example.kotoba.ui.viewmodel.DecksUiState
+import com.example.kotoba.ui.viewmodel.DecksViewModel
 import com.example.kotoba.ui.viewmodel.WordDetailViewModel
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
@@ -58,12 +66,15 @@ fun WordDetailScreen(
     words: List<Word> = sampleWords,
     onToggleLearned: ((String) -> Unit)? = null,
     detailViewModel: WordDetailViewModel = koinViewModel { parametersOf(wordId) },
+    decksViewModel: DecksViewModel = koinViewModel(),
 ) {
     val word = remember(wordId, words) {
         words.find { it.id == wordId } ?: sampleWords.find { it.id == wordId } ?: sampleWords.first()
     }
 
     var isLearnedState by remember(word) { mutableStateOf(word.isLearned) }
+    var showDeckDialog by remember { mutableStateOf(false) }
+    val decksState by decksViewModel.uiState.collectAsState()
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -191,7 +202,72 @@ fun WordDetailScreen(
                     fontWeight = FontWeight.Bold,
                 )
             }
+
+            Spacer(modifier = Modifier.height(Spacing.small))
+
+            OutlinedButton(
+                onClick = { showDeckDialog = true },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = Spacing.minTouchTarget),
+                shape = RoundedCornerShape(Spacing.medium),
+            ) {
+                Text(
+                    text = "Save to Deck",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
         }
+    }
+
+    if (showDeckDialog) {
+        AlertDialog(
+            onDismissRequest = { showDeckDialog = false },
+            title = { Text("Save to Deck") },
+            text = {
+                when (val state = decksState) {
+                    is DecksUiState.Loading -> Text("Loading decks...")
+                    is DecksUiState.Error -> Text(state.message)
+                    is DecksUiState.Success -> {
+                        if (state.decks.isEmpty()) {
+                            Text("No decks yet. Create a deck in the Decks tab first!")
+                        } else {
+                            Column {
+                                state.decks.forEach { deck ->
+                                    val isInDeck = deck.wordIds.contains(word.id)
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                decksViewModel.toggleWordInDeck(deck, word.id)
+                                            }
+                                            .padding(vertical = Spacing.small),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Checkbox(
+                                            checked = isInDeck,
+                                            onCheckedChange = {
+                                                decksViewModel.toggleWordInDeck(deck, word.id)
+                                            },
+                                        )
+                                        Text(
+                                            text = "${deck.name} (${deck.wordIds.size})",
+                                            style = MaterialTheme.typography.bodyLarge,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showDeckDialog = false }) {
+                    Text("Done")
+                }
+            },
+        )
     }
 }
 
