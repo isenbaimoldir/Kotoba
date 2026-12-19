@@ -27,8 +27,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import com.example.kotoba.R
-import com.example.kotoba.data.Word
-import com.example.kotoba.data.sampleWords
+import com.example.kotoba.domain.model.Word
+import com.example.kotoba.domain.model.sampleWords
 import com.example.kotoba.ui.components.SectionHeader
 import com.example.kotoba.ui.theme.KotobaTheme
 import com.example.kotoba.ui.theme.Spacing

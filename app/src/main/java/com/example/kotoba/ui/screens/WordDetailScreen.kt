@@ -41,10 +41,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import com.example.kotoba.R
-import com.example.kotoba.data.Word
-import com.example.kotoba.data.sampleWords
+import com.example.kotoba.domain.model.Word
+import com.example.kotoba.domain.model.sampleWords
 import com.example.kotoba.ui.theme.KotobaTheme
 import com.example.kotoba.ui.theme.Spacing
+import com.example.kotoba.ui.viewmodel.WordDetailViewModel
+import org.koin.androidx.compose.koinViewModel
+import org.koin.core.parameter.parametersOf
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -53,9 +56,11 @@ fun WordDetailScreen(
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
     words: List<Word> = sampleWords,
+    onToggleLearned: ((String) -> Unit)? = null,
+    detailViewModel: WordDetailViewModel = koinViewModel { parametersOf(wordId) },
 ) {
     val word = remember(wordId, words) {
-        words.find { it.id == wordId } ?: words.first()
+        words.find { it.id == wordId } ?: sampleWords.find { it.id == wordId } ?: sampleWords.first()
     }
 
     var isLearnedState by remember(word) { mutableStateOf(word.isLearned) }
@@ -160,7 +165,10 @@ fun WordDetailScreen(
             Spacer(modifier = Modifier.height(Spacing.large))
 
             Button(
-                onClick = { isLearnedState = !isLearnedState },
+                onClick = {
+                    isLearnedState = !isLearnedState
+                    onToggleLearned?.invoke(word.id)
+                },
                 modifier = Modifier
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = Spacing.minTouchTarget),
