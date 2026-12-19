@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
+import android.util.Log
 
 sealed interface DecksUiState {
     object Loading : DecksUiState
@@ -41,11 +42,15 @@ class DecksViewModel(
     }
 
     fun createDeck(name: String) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return
+        Log.d("DecksViewModel", "createDeck called with: $trimmed")
         viewModelScope.launch {
             try {
-                decksRepository.createDeck(name.trim())
+                decksRepository.createDeck(trimmed)
+                Log.d("DecksViewModel", "createDeck succeeded!")
             } catch (e: Exception) {
-                e.printStackTrace()
+                Log.e("DecksViewModel", "Failed to create deck", e)
             }
         }
     }

@@ -161,8 +161,8 @@ com.example.kotoba/
 
 ## 🎥 Demo Video & Release
 
-- **Demo Video (2 min):** [Watch Demo](<add-your-video-link-here>)
-- **Debug APK:** Download from the [GitHub Releases](<add-your-release-link-here>) page.
+- **Demo Video (4 min(Please watch in 2x speed)):** [Watch Demo](<https://youtu.be/vv0XZXtP29g?si=Ri5AAVyFi3iwkXKh>)
+- **Debug APK:** Download from the [GitHub Releases](<https://github.com/isenbaimoldir/Kotoba/releases/tag/v1.0.0>) page.
 
 ---
 
